@@ -1,0 +1,25 @@
+# Secrets
+.env
+*.key
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+
+# Build
+build/
+dist/
+*.spec
+
+# Agent runs and local reference repos
+output/
+refs/
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
