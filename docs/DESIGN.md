@@ -38,67 +38,73 @@ Code layout:
 
 ## 1. spec.json (output of the preprocessor)
 
-The two input files are long and noisy. The model does not need the
-Kubernetes YAML or the SQL. So we turn them into a small JSON file first.
-This costs nothing and makes every later prompt smaller.
+The architecture document is full of things the model does not need for
+a desktop game (Kubernetes YAML, SQL, proto files), and the PlantUML views
+are text the model would have to parse itself. So we turn both files into
+one structured JSON file first. The professor's task also suggests this
+step. It costs nothing, and our tests check that every class, state and
+message was captured.
 
-`preprocess.py` keeps the headings, the tables and the bullet lists of the
-document, and parses every PlantUML block with simple regex rules.
+Note on size: for these two inputs the compact spec is about 4,000 tokens,
+close to the raw files (about 3,500). The gain is structure and clean
+content, not size. Because the spec is the same in every call, it is
+almost always a cache hit, so it costs very little.
+
+`preprocess.py` keeps the headings, text, tables and bullet lists of the
+document (code blocks are dropped and only counted), and parses every
+PlantUML block with simple regex rules. A short part of the real output:
 
 ```json
 {
   "project": "Space Fractions",
-  "summary": "Interactive fraction quiz game for 6th grade students ...",
+  "summary": "The Space Fractions system is a web-based, interactive learning tool ...",
   "document": {
-    "sections": [{"title": "A. Executive Summary", "text": "short text"}],
     "requirements": [
       {"id": "FR-1", "text": "Play game", "diagrams": ["UseCaseDiagram"],
-       "components": ["GameComponent"]}
+       "components": ["GameComponent"], "rationale": "Allows users to play the game"}
     ],
-    "components": ["GameComponent", "QuestionComponent", "UserComponent"],
-    "original_stack": ["Node.js 18", "Express.js 4", "PostgreSQL 14", "..."]
+    "components": [{"name": "GameComponent",
+                    "description": "responsible for game logic and user interaction"}],
+    "original_stack": ["Node.js 18", "Express.js 4", "PostgreSQL 14", "..."],
+    "sections": [{"title": "Kubernetes-ready plan", "level": 2,
+                  "omitted_code_blocks": ["yml"]}]
   },
   "views": {
-    "use_cases": {
-      "actors": ["End User", "Admin"],
-      "cases": [{"name": "Play Game", "actors": ["End User"]}]
-    },
-    "classes": [
-      {"name": "Game",
-       "fields": [{"name": "id", "type": "string", "visibility": "-"}],
-       "methods": [{"name": "play", "params": [], "returns": "void",
-                    "visibility": "+"}]}
-    ],
-    "relations": [{"from": "Game", "to": "Question", "kind": "composition"}],
-    "objects": [{"from": "game1", "to": "question1"}],
-    "states": {
-      "states": ["Playing", "Paused", "GameOver"],
-      "initial": "Playing",
-      "transitions": [{"from": "Playing", "to": "Paused", "event": "pause()"}]
-    },
-    "activity": ["play game", "if game over? yes: game over / no: continue playing",
-                 "calculate score", "display score"],
-    "sequences": [
-      {"name": "SequenceDiagram1", "participants": ["User", "Game", "Question"],
-       "steps": [{"from": "User", "to": "Game", "message": "play()"}]}
-    ],
-    "packages": [{"name": "Game", "classes": ["Game", "Question"]}],
-    "components": [{"name": "GameComponent", "links": ["QuestionComponent"]}],
-    "deployment": [{"from": "GameServer", "to": "QuestionServer"}],
-    "containers": [{"from": "GameContainer", "to": "QuestionContainer"}]
+    "diagrams": [{"name": "UseCaseDiagram", "type": "usecase", "view": "ScenarioView"}],
+    "use_cases": {"actors": ["End User", "Admin"],
+                  "cases": [{"name": "Play Game", "actors": ["End User"]}]},
+    "classes": [{"name": "User",
+                 "fields": [{"name": "id", "type": "string", "visibility": "-"}],
+                 "methods": [{"name": "playGame", "params": [{"name": "game", "type": "Game"}],
+                              "returns": "void", "visibility": "+"}]}],
+    "relations": [{"from": "Game", "to": "Question", "arrow": "--*", "kind": "composition"}],
+    "objects": {"objects": ["game1", "question1"], "links": [{"from": "game1", "to": "question1"}]},
+    "state_machine": {"states": ["Playing", "Paused", "GameOver"], "initial": "Playing",
+                      "final": [], "transitions": [
+                        {"from": "Playing", "to": "Paused", "event": "pause()"}]},
+    "activity": [{"kind": "start"}, {"kind": "action", "text": "play game"},
+                 {"kind": "if", "text": "game over?", "branch": "yes"}],
+    "sequences": [{"name": "SequenceDiagram1", "participants": ["User", "Game", "Question"],
+                   "steps": [{"from": "User", "to": "Game", "message": "play()"}],
+                   "scenario": ""}],
+    "collaborations": [{"name": "CollaborationDiagram1", "scenario": "Play Game",
+                        "same_steps_as": "SequenceDiagram1"}],
+    "packages": {"packages": [{"name": "Game", "classes": ["Game", "Question"]}],
+                 "links": [{"from": "Game", "to": "User"}]},
+    "components": {"elements": [{"kind": "artifact", "name": "GameComponent"}],
+                   "links": [{"from": "GameComponent", "to": "QuestionComponent"}]},
+    "deployment": {"elements": ["..."], "links": ["..."]},
+    "containers": {"elements": ["..."], "links": ["..."]}
   },
-  "target": {
-    "platform": "desktop",
-    "language": "Python 3.11+",
-    "ui": "tkinter"
-  }
+  "target": {"platform": "desktop", "language": "Python 3.11+", "ui": "tkinter"}
 }
 ```
 
 Expected content from the real inputs: 4 classes (Game, Question, User,
 Admin) with fields and methods, 3 states and 3 transitions, 4 use cases,
 2 sequence diagrams. The collaboration diagrams repeat the sequence
-diagrams, so we keep only their scenario names.
+diagrams, so we keep their scenario name and a pointer (`same_steps_as`)
+to the sequence diagram.
 
 ## 2. Tools
 
@@ -249,8 +255,8 @@ Peak hours: 01:00-04:00 and 06:00-10:00 UTC, Monday to Friday.
 
 How we stay under 1 USD:
 
-1. **Small input:** the model sees `spec.json` (a few thousand tokens), not
-   the raw documents.
+1. **Small, clean input:** the model sees `spec.json` (about 4,000 tokens),
+   with no YAML, SQL or raw PlantUML.
 2. **Stable prefix:** the system prompt and the spec are the same in every
    call of a phase, so most input tokens are cache hits (about 30 times
    cheaper).
