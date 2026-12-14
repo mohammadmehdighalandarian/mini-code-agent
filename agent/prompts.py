@@ -120,6 +120,8 @@ def build_task(plan: str, todos: list[dict[str, str]], files: str) -> dict[str, 
 PHASE: BUILD
 
 Build the whole project now, following the plan and the todo list.
+- The plan is already done. Do not plan the whole project again in your
+  head: start writing files with tool calls in your first answer.
 - Write the files one by one (several per answer is fine).
 - Check each Python file with run_command py_compile and fix syntax errors.
 - Keep the todo list up to date with todo_write.

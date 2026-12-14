@@ -172,3 +172,35 @@ def test_short_args_and_format_event() -> None:
                          "tools": [{"tool": "write_file", "args": "a.py (5 chars)"}],
                          "tokens_in": 100, "tokens_out": 20, "cost_so_far": 0.0123})
     assert line == "[build 2] write_file(a.py (5 chars)) | in 100 out 20 tok | 0.0123 USD"
+
+
+def cut_response() -> dict:
+    # All output tokens went to reasoning: no content, no tool call.
+    raw = fake_raw_response(content="", reasoning="long thinking ...", output=1000)
+    raw["choices"][0]["finish_reason"] = "length"
+    return raw
+
+
+def test_cut_answer_is_not_done(tmp_path: Path) -> None:
+    # Found in a real run: the build phase ended after 1 step because the
+    # answer was cut by max_tokens, and the loop took it as "done".
+    loop, sdk, toolbox, _ = make_loop(tmp_path, [
+        cut_response(),
+        fake_raw_response(tool_calls=[write_call("c1", "a.py")]),
+        fake_raw_response(content="done"),
+    ])
+    result = loop.run("build", start(), TOOL_SCHEMAS, max_steps=10)
+    assert result.status == "done"
+    assert result.steps == 3
+    assert (toolbox.root / "a.py").is_file()
+    second = sdk.requests[1]["messages"]
+    assert second[2]["role"] == "assistant"
+    assert second[2]["reasoning_content"] == "long thinking ..."  # still sent back
+    assert second[3]["role"] == "user" and "output limit" in second[3]["content"]
+
+
+def test_three_cut_answers_stop_the_phase(tmp_path: Path) -> None:
+    loop, sdk, _, _ = make_loop(tmp_path, [cut_response() for _ in range(5)])
+    result = loop.run("build", start(), TOOL_SCHEMAS, max_steps=10)
+    assert result.status == "output_limit"
+    assert len(sdk.requests) == 3

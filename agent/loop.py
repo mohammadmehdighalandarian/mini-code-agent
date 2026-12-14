@@ -6,6 +6,8 @@ Stop rules (docs/DESIGN.md, section 3):
 3. budget:         the next call could pass the budget (checked before the call)
 4. stopped:        the user pressed Stop (a threading.Event)
 5. repeated_error: the same tool error 3 times in a row
+6. output_limit:   3 answers in a row cut by max_tokens with no tool call
+                   (one cut answer is not "done": the model is asked to go on)
 Any other error (for example the API is down) ends the phase with "error".
 """
 
@@ -25,6 +27,10 @@ from agent.tools import ToolBox
 EventCallback = Callable[[dict[str, Any]], None]
 
 REPEATED_ERROR_LIMIT = 3
+CUT_LIMIT = 3  # answers cut by max_tokens in a row
+CUT_MESSAGE = ("Your last answer hit the output limit before it finished, so nothing was done. "
+               "Think less and act sooner: write one or two files per answer with tool calls. "
+               "Continue the task.")
 SHORT_TEXT = 200  # characters of arguments and results kept in the log
 
 
@@ -107,7 +113,7 @@ def format_event(record: dict[str, Any]) -> str:
 
 @dataclass
 class LoopResult:
-    status: str                 # done, max_steps, budget, stopped, repeated_error, error
+    status: str  # done, max_steps, budget, stopped, repeated_error, output_limit, error
     steps: int
     final_text: str = ""
     message: str = ""
@@ -128,6 +134,7 @@ class AgentLoop:
         allowed = {t["function"]["name"] for t in tools}
         last_error = ""
         error_count = 0
+        cut_count = 0
         step = 0
 
         while step < max_steps:
@@ -169,7 +176,17 @@ class AgentLoop:
                             tokens_out=usage.output, cost_so_far=round(self.tracker.total_cost, 6))
 
             if not response.tool_calls:
-                return LoopResult("done", step, final_text=response.content, messages=messages)
+                if response.finish_reason != "length":
+                    return LoopResult("done", step, final_text=response.content, messages=messages)
+                # The answer was cut by max_tokens (for example all of it was
+                # reasoning). That is not "done": ask the model to go on.
+                cut_count += 1
+                if cut_count >= CUT_LIMIT:
+                    return LoopResult("output_limit", step, messages=messages, message=(
+                        f"{cut_count} answers in a row were cut by the output limit."))
+                messages.append({"role": "user", "content": CUT_MESSAGE})
+                continue
+            cut_count = 0
             if error_count >= REPEATED_ERROR_LIMIT:
                 return LoopResult("repeated_error", step,
                                   message=f"The same tool error {error_count} times: {short(last_error)}",

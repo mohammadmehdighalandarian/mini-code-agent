@@ -190,6 +190,11 @@ Stop rules:
    pass the budget (default 0.90 USD).
 4. **Stop button:** the GUI sets a flag. The loop checks it before each step.
 5. **Repeated error:** the same tool error 3 times in a row stops the phase.
+6. **Output limit:** an answer cut by `max_tokens` with no tool call is not
+   "done". The loop tells the model to go on in smaller pieces; 3 cut
+   answers in a row stop the phase. We found this in a real run: the
+   model spent all 16,000 output tokens on reasoning in the first build
+   step, and the old loop took the empty answer as "done".
 
 Every step is logged to `run_log.jsonl` and sent to a callback for the GUI:
 step number, tool name, short arguments, tokens, cost so far. File content
