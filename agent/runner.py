@@ -77,7 +77,9 @@ class TestRunner:
 
     def __init__(self, project_dir: Path, timeout_s: int = 60, install_timeout_s: int = 300,
                  strategy: str | None = None) -> None:
-        self.project_dir = project_dir
+        # Absolute path: the commands run with cwd=project_dir, so a relative
+        # path to the venv would point to the wrong place.
+        self.project_dir = Path(project_dir).resolve()
         self.timeout_s = timeout_s
         self.install_timeout_s = install_timeout_s
         self.strategy = strategy      # None = choose automatically

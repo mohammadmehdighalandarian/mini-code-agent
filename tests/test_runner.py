@@ -90,3 +90,14 @@ def test_run_pytest_flag(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Non
     code = handle_run_pytest_flag(["app.exe", RUN_PYTEST_FLAG, "-q", "-p", "no:cacheprovider",
                                    "tests"])
     assert code == 0
+
+
+def test_relative_project_dir_is_made_absolute(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # A real run used --out output/run1: the venv commands run with
+    # cwd=project_dir, so a relative venv path pointed to the wrong place.
+    monkeypatch.chdir(tmp_path)
+    make_project(tmp_path / "run1" / "game", "def test_ok():\n    assert True\n")
+    runner = TestRunner(Path("run1") / "game", strategy="current")
+    assert runner.project_dir.is_absolute()
+    assert runner.project_dir == tmp_path / "run1" / "game"
+    assert runner.run().passed
