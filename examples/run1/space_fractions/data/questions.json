@@ -1,0 +1,57 @@
+[
+  {
+    "id": "q1",
+    "prompt": "What is 1/2 + 1/4?",
+    "options": [
+      "3/4",
+      "1/6",
+      "2/6",
+      "1/8"
+    ],
+    "answer": "3/4"
+  },
+  {
+    "id": "q2",
+    "prompt": "What is 1/3 + 1/6?",
+    "options": [
+      "1/2",
+      "1/9",
+      "2/9",
+      "1/3"
+    ],
+    "answer": "1/2"
+  },
+  {
+    "id": "q3",
+    "prompt": "What is 3/4 - 1/4?",
+    "options": [
+      "1/2",
+      "1/4",
+      "2/4",
+      "3/4"
+    ],
+    "answer": "1/2"
+  },
+  {
+    "id": "q4",
+    "prompt": "What is 1/2 of 1/2?",
+    "options": [
+      "1/4",
+      "1/2",
+      "1/8",
+      "2/4"
+    ],
+    "answer": "1/4"
+  },
+  {
+    "id": "q5",
+    "prompt": "Which fraction is equivalent to 2/4?",
+    "options": [
+      "1/2",
+      "1/4",
+      "2/3",
+      "3/4"
+    ],
+    "answer": "1/2"
+  }
+]
