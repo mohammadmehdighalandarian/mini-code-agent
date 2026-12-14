@@ -53,6 +53,8 @@ Project rules:
 - Add pytest.ini at the project root with `testpaths = tests` and
   `pythonpath = .`, so the tests can import the project from the root.
 - Tests must not open windows or start a Tkinter main loop. Test the logic.
+- Put main.py at the project root, so the game starts with `python main.py`.
+- Tkinter: follow the UI rules that come with the build task.
 - Big files: split them into several modules. One file must fit in one
   answer of yours.
 
@@ -97,6 +99,22 @@ def plan_task() -> dict[str, Any]:
     return {"role": "user", "content": PLAN_TASK}
 
 
+UI_RULES = """\
+UI rules (a real bug we saw before, follow them exactly):
+- Never use an empty string as the value of a Radiobutton variable. With "",
+  Windows shows ALL radio buttons of the group as selected. Use a sentinel:
+
+      NO_CHOICE = "__none__"
+      self.choice_var = tk.StringVar(value=NO_CHOICE)
+      ...
+      self.choice_var.set(NO_CHOICE)   # for every new question
+      ...
+      if self.choice_var.get() == NO_CHOICE:   # nothing chosen yet
+
+- Before you finish, read your UI files again and check this rule.
+"""
+
+
 def build_task(plan: str, todos: list[dict[str, str]], files: str) -> dict[str, Any]:
     return {"role": "user", "content": f"""\
 PHASE: BUILD
@@ -108,6 +126,7 @@ Build the whole project now, following the plan and the todo list.
 - At the end, run run_command pytest once and fix what fails.
 - When everything is written, answer with a short summary and no tool call.
 
+{UI_RULES}
 PLAN.md:
 {plan}
 
