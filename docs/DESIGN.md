@@ -29,6 +29,7 @@ Code layout:
 | `agent/config.py` | Model name, base URL, prices, budget, limits. |
 | `agent/llm.py` | DeepSeek client (OpenAI SDK), tool calls, token usage, cost. |
 | `agent/tools.py` | The 6 tools and the sandbox checks. |
+| `agent/runner.py` | Runs the generated project's tests (venv, bundled pytest, or current Python). |
 | `agent/loop.py` | The agent loop and its stop rules. |
 | `agent/pipeline.py` | The phases: preprocess, plan, build, test/fix, report. |
 | `agent/prompts.py` | System prompts for each phase. |
@@ -226,6 +227,20 @@ cut to 8,000 characters, so one big file cannot fill the context.
 | 4. Test/fix | pytest, then LLM if it fails | all | 15 per round, 2 rounds | passing tests (we hope) |
 | 5. Report | no | none | - | `REPORT.md` |
 
+Folder of one run (`--out`, for example `output/run1`):
+
+```
+output/run1/
+  spec.json          made by the preprocessor
+  run_log.jsonl      one JSON line per event (step, phase, tests)
+  REPORT.md          made at the end, without the LLM
+  space_fractions/   the generated project, with PLAN.md
+```
+
+The tools can only write inside `space_fractions/`, so the model cannot
+change the log, the spec or the report. A run needs a new (or empty)
+output folder.
+
 - **Plan:** the model reads the spec and writes `PLAN.md`: folder layout,
   one line per file, how each class and state maps to code, and the test
   list. It also writes the todo list.
@@ -391,8 +406,14 @@ How the bundled mode works:
   process: the game's modules do not stay loaded in the agent, a crash or
   an endless loop in the game cannot freeze the GUI, and the timeout
   works.
-- **py_compile needs no Python at all.** The agent calls
-  `py_compile.compile(path, doraise=True)` from its own code.
+- **py_compile needs no Python at all.** The agent checks the syntax with
+  Python's built-in `compile()` in its own process. It does not write a
+  `.pyc` file, and pytest runs with `PYTHONDONTWRITEBYTECODE=1`. We found
+  this in the pipeline test: when the model edits a file twice in the same
+  second and the size stays the same, Python can use the old `.pyc` and
+  the tests run the old code.
+- **The game has a `pytest.ini`** with `pythonpath = .`, so its tests can
+  import the game from the project root in all three runner modes.
 
 Technical facts to know (these are not extra rules, only how it works):
 
