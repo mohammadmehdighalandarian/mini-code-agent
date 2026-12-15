@@ -204,3 +204,11 @@ def test_three_cut_answers_stop_the_phase(tmp_path: Path) -> None:
     result = loop.run("build", start(), TOOL_SCHEMAS, max_steps=10)
     assert result.status == "output_limit"
     assert len(sdk.requests) == 3
+
+
+def test_format_run_start_and_end() -> None:
+    start_line = format_event({"event": "run_start", "model": "deepseek-v4-pro",
+                               "base_url": "https://api.deepseek.com", "budget_usd": 0.9})
+    assert start_line == "Start: model deepseek-v4-pro, API https://api.deepseek.com, budget 0.90 USD"
+    end_line = format_event({"event": "run_end", "status": "ok", "total_cost": 0.1234})
+    assert end_line == "Run ended: ok, total cost 0.1234 USD"

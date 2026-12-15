@@ -101,6 +101,11 @@ def format_event(record: dict[str, Any]) -> str:
     if event == "tests":
         state = "PASSED" if record["passed"] else "FAILED"
         return f"tests ({record['strategy']}): {state} - {record['summary']}"
+    if event == "run_start":
+        return (f"Start: model {record['model']}, API {record['base_url']}, "
+                f"budget {record['budget_usd']:.2f} USD")
+    if event == "run_end":
+        return f"Run ended: {record['status']}, total cost {record['total_cost']:.4f} USD"
     if event == "error":
         return f"ERROR: {record.get('message')}"
     rest = {k: v for k, v in record.items() if k not in ("time", "event")}
