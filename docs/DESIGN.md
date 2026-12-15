@@ -447,3 +447,25 @@ prepared responses:
 - loop: stops on done, on max steps, on budget, on repeated errors,
 - test runner: picks system Python, bundled pytest, or source mode,
 - pipeline: a full run with the fake LLM makes the expected files.
+
+## 10. The GUI
+
+`main.py` opens a small Tkinter window (`app/gui.py`): API key (masked),
+API base URL, the two input files, the output folder, the budget, and the
+buttons Run, Stop and Open output folder. A live log shows every step, and
+a label shows tokens and cost so far.
+
+- The pipeline runs in a background thread (`app/controller.py`), so the
+  window does not freeze. Tkinter is not thread-safe, so the thread never
+  touches the window: it puts the log events in a queue, and the window
+  reads the queue every 150 ms.
+- Stop sets a `threading.Event`. The loop checks it before every model
+  call, so the run stops after the current step, and the report is still
+  written.
+- Every run gets a new folder inside the chosen output folder
+  (`run-YYYYMMDD-HHMMSS`), so a run never overwrites an older one.
+- The key is only kept in the text field and in the client object, in
+  memory. It is never written to disk.
+- `main.py` first checks for `--run-pytest` (section 8). Only without
+  that flag does it load Tkinter and open the window.
+
