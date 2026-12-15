@@ -15,10 +15,21 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
 RUN_PYTEST_FLAG = "--run-pytest"
+# The .exe has no console (windowed), so in --run-pytest mode sys.stdout can
+# be None. The parent tells the child a file for the pytest output instead.
+OUTPUT_ENV = "MINI_AGENT_PYTEST_OUTPUT"
+
+
+def no_window() -> dict[str, int]:
+    """On Windows, do not open a console window for each child process."""
+    if os.name == "nt":
+        return {"creationflags": getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000)}
+    return {}
 
 
 def is_frozen() -> bool:
@@ -51,8 +62,16 @@ def handle_run_pytest_flag(argv: list[str]) -> int | None:
         import pytest
 
         sys.dont_write_bytecode = True  # see _env() in TestRunner
-
-        return int(pytest.main(argv[2:]))
+        output_path = os.environ.get(OUTPUT_ENV)
+        if not output_path:
+            return int(pytest.main(argv[2:]))
+        with open(output_path, "w", encoding="utf-8") as output:
+            old_out, old_err = sys.stdout, sys.stderr
+            sys.stdout = sys.stderr = output
+            try:
+                return int(pytest.main(argv[2:]))
+            finally:
+                sys.stdout, sys.stderr = old_out, old_err
     return None
 
 
@@ -128,7 +147,7 @@ class TestRunner:
 
     def _run_checked(self, cmd: list[str]) -> None:
         done = subprocess.run(cmd, cwd=self.project_dir, capture_output=True, text=True,
-                              timeout=self.install_timeout_s)
+                              timeout=self.install_timeout_s, **no_window())
         if done.returncode != 0:
             raise subprocess.SubprocessError((done.stderr or done.stdout)[-500:])
 
@@ -153,11 +172,22 @@ class TestRunner:
         args = ["-q", "-p", "no:cacheprovider"]
         if target:
             args.append(target)
+        env = self._env()
+        output_file = None
+        if strategy == "bundled":
+            handle, output_file = tempfile.mkstemp(prefix="pytest-", suffix=".txt")
+            os.close(handle)
+            env[OUTPUT_ENV] = output_file
         try:
             done = subprocess.run(self.command(args), cwd=self.project_dir, capture_output=True,
-                                  text=True, timeout=self.timeout_s, env=self._env())
+                                  text=True, timeout=self.timeout_s, env=env, **no_window())
+            output = (done.stdout or "") + (done.stderr or "")
+            if output_file:
+                output = Path(output_file).read_text(encoding="utf-8", errors="replace") + output
+            return TestResult(done.returncode, output, strategy, self.note)
         except subprocess.TimeoutExpired:
             return TestResult(124, f"pytest stopped after {self.timeout_s} seconds (timeout).",
                               strategy, self.note)
-        return TestResult(done.returncode, (done.stdout or "") + (done.stderr or ""),
-                          strategy, self.note)
+        finally:
+            if output_file:
+                Path(output_file).unlink(missing_ok=True)
