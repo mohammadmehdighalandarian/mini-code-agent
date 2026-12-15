@@ -417,6 +417,16 @@ How the bundled mode works:
   this in the pipeline test: when the model edits a file twice in the same
   second and the size stays the same, Python can use the old `.pyc` and
   the tests run the old code.
+- **No console in the .exe.** The .exe is built with `--windowed`, so in
+  `--run-pytest` mode `sys.stdout` may be missing. The agent gives the
+  child a file name in the env variable `MINI_AGENT_PYTEST_OUTPUT`; the
+  child writes the pytest output there and the agent reads it back. Child
+  processes start with `CREATE_NO_WINDOW`, so no black window flashes.
+- **Build:** `python build_exe.py` (PyInstaller, one file). The list of
+  pytest modules comes from `pytest.freeze_includes()`. The GitHub
+  workflow `.github/workflows/build-exe.yml` runs the tests, builds the
+  .exe, checks that the pytest inside it works, and attaches it to a
+  Release when a tag like `v1.0` is pushed.
 - **The game has a `pytest.ini`** with `pythonpath = .`, so its tests can
   import the game from the project root in all three runner modes.
 
