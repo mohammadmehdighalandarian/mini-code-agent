@@ -9,7 +9,7 @@ I made it as Task 1 of my PhD evaluation. The agent comes as a Windows `.exe`
 with a small GUI, and one full run costs less than 1 USD (the example run
 below cost **0.14 USD**).
 
-- Demo video: https://youtu.be/nW4d0AH_DUY
+- Demo video: https://youtu.be/nuRng9Odq2c
 - Download: `MiniCodeAgent.exe` from the [Releases](../../releases) page
 - Example output: [`examples/run1/`](examples/run1) (the generated game, its report and the full step log)
 
