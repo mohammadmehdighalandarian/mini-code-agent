@@ -23,3 +23,6 @@ refs/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Demo video files (uploaded to YouTube, not to the repo)
+video/
